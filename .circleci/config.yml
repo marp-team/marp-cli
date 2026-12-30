@@ -2,7 +2,7 @@ version: 2.1
 
 orbs:
   browser-tools: circleci/browser-tools@1.5.1
-  codecov: codecov/codecov@6.0.0
+  codecov: codecov/codecov@6.2.0
 
 executors:
   node:
