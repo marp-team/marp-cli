@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+/** @jest-environment ./test/_jsdom.js */
 import { Marp } from '@marp-team/marp-core'
 import {
   pdfOutlinePlugin,

@@ -5,8 +5,7 @@ import { URL } from 'node:url'
 import { promisify } from 'node:util'
 import { Marp } from '@marp-team/marp-core'
 import { Options } from '@marp-team/marpit'
-import type { Cheerio } from 'cheerio'
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import { PDFDocument, PDFDict, PDFName, PDFHexString, PDFNumber } from 'pdf-lib'
 import { TimeoutError } from 'puppeteer-core'
 import { fromBuffer as yauzlFromBuffer } from 'yauzl'
@@ -17,6 +16,7 @@ import { File, FileType } from '../src/file'
 import * as sofficeFinder from '../src/soffice/finder'
 import { SOffice } from '../src/soffice/soffice'
 import { bare as bareTpl } from '../src/templates'
+import type { MarpTransitionData } from '../src/templates/bespoke/utils/transition'
 import { ThemeSet } from '../src/theme'
 import { WatchNotifier } from '../src/watcher'
 
@@ -36,10 +36,13 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-type JSON = string | number | boolean | null | JSON[] | { [key: string]: JSON }
-
-const data = <T extends JSON>(elm: Cheerio<any>, name: string) =>
-  elm.data(name) as Record<string, T> | undefined
+const getTransition = (
+  element: Element | null,
+  attribute: 'data-transition' | 'data-transition-back' = 'data-transition'
+): MarpTransitionData | undefined => {
+  const value = element?.getAttribute(attribute)
+  return value == null ? undefined : JSON.parse(value)
+}
 
 const imageSize = async (buffer: Buffer) => {
   const pdf = await PDFDocument.create()
@@ -387,10 +390,14 @@ describe('Converter', () => {
           templateOption: { transition: false },
         }).convert(transitionMd)
 
-        const $disabled = load(disabledResult)
+        const disabledDoc = createDocument(disabledResult)
 
-        expect($disabled('[data-transition]')).toHaveLength(0)
-        expect($disabled('[data-transition-back]')).toHaveLength(0)
+        expect(disabledDoc.querySelectorAll('[data-transition]')).toHaveLength(
+          0
+        )
+        expect(
+          disabledDoc.querySelectorAll('[data-transition-back]')
+        ).toHaveLength(0)
 
         // Enabled
         const { result: enabledResult } = await instance({
@@ -398,17 +405,21 @@ describe('Converter', () => {
           templateOption: { transition: true },
         }).convert(transitionMd)
 
-        const $enabled = load(enabledResult)
+        const enabledDoc = createDocument(enabledResult)
 
-        expect($enabled('[data-transition]').length).toBeGreaterThanOrEqual(1)
         expect(
-          $enabled('[data-transition-back]').length
+          enabledDoc.querySelectorAll('[data-transition]').length
+        ).toBeGreaterThanOrEqual(1)
+        expect(
+          enabledDoc.querySelectorAll('[data-transition-back]').length
         ).toBeGreaterThanOrEqual(1)
 
-        const enabledData = data($enabled('[data-transition]'), 'transition')
-        const enabledDataBack = data(
-          $enabled('[data-transition-back]'),
-          'transitionBack'
+        const enabledData = getTransition(
+          enabledDoc.querySelector('[data-transition]')
+        )
+        const enabledDataBack = getTransition(
+          enabledDoc.querySelector('[data-transition-back]'),
+          'data-transition-back'
         )
 
         expect(enabledData?.name).toBe('cover')
@@ -422,10 +433,12 @@ describe('Converter', () => {
           templateOption: { transition: true },
         }).convert('<!-- transition: unknown -->')
 
-        const $unknown = load(unknownResult)
-        expect($unknown('[data-transition]')).toHaveLength(1)
+        const unknownDoc = createDocument(unknownResult)
+        expect(unknownDoc.querySelectorAll('[data-transition]')).toHaveLength(1)
 
-        const unknownData = data($unknown('[data-transition]'), 'transition')
+        const unknownData = getTransition(
+          unknownDoc.querySelector('[data-transition]')
+        )
         expect(unknownData?.name).toBe('unknown')
         expect(unknownData?.builtinFallback).toBeFalsy()
 
@@ -437,21 +450,25 @@ describe('Converter', () => {
           '<!-- transition: reveal -->\n\n---\n\n<!-- transition: none -->\n\n---\n\n'
         )
 
-        const $toggle = load(toggleResult)
-        const sections = $toggle('section')
+        const toggleDoc = createDocument(toggleResult)
+        const sections = toggleDoc.querySelectorAll('section')
 
         expect(sections).toHaveLength(3)
 
-        expect(data($toggle(sections[0]), 'transition')?.name).toBe('reveal')
-        expect(data($toggle(sections[1]), 'transition')?.name).toBe('none')
-        expect(data($toggle(sections[2]), 'transition')?.name).toBe('none')
+        expect(getTransition(sections[0])?.name).toBe('reveal')
+        expect(getTransition(sections[1])?.name).toBe('none')
+        expect(getTransition(sections[2])?.name).toBe('none')
 
         // Assigning slides are shifted in backward transition
-        expect(data($toggle(sections[0]), 'transitionBack')).toBeUndefined()
-        expect(data($toggle(sections[1]), 'transitionBack')?.name).toBe(
+        expect(
+          getTransition(sections[0], 'data-transition-back')
+        ).toBeUndefined()
+        expect(getTransition(sections[1], 'data-transition-back')?.name).toBe(
           'reveal'
         )
-        expect(data($toggle(sections[2]), 'transitionBack')?.name).toBe('none')
+        expect(getTransition(sections[2], 'data-transition-back')?.name).toBe(
+          'none'
+        )
       })
     })
 
@@ -466,8 +483,8 @@ describe('Converter', () => {
           '<!-- transition: reveal 1s -->'
         )
 
-        const $result = load(result)
-        const transitionData = data($result('section').first(), 'transition')
+        const resultDoc = createDocument(result)
+        const transitionData = getTransition(resultDoc.querySelector('section'))
 
         expect(transitionData?.name).toBe('reveal')
         expect(transitionData?.duration).toBe('1s')
@@ -490,10 +507,10 @@ describe('Converter', () => {
             '\n---\n',
           ].join('\n')
         )
-        const $result = load(result)
+        const sections = createDocument(result).querySelectorAll('section')
 
-        const transitionData = data($result('section').first(), 'transition')
-        const bData = data($result($result('section').get(1)), 'transitionBack')
+        const transitionData = getTransition(sections[0])
+        const bData = getTransition(sections[1], 'data-transition-back')
 
         expect(transitionData?.name).toMatch(/^hello-\w+$/)
         expect(bData?.name).toMatch(/^hello-\w+$/)
@@ -976,12 +993,14 @@ describe('Converter', () => {
 
                 readStream.on('data', (chunk) => readBuffer.push(chunk))
                 readStream.on('end', () => {
-                  const $ = load(Buffer.concat(readBuffer).toString())
-                  const coreProps = $('cp\\:coreProperties')
-
-                  coreProps.children().each((_, elm) => {
-                    meta[elm['tagName']] = $(elm).text()
-                  })
+                  const doc = createDocument(
+                    Buffer.concat(readBuffer).toString()
+                  )
+                  const coreProps =
+                    doc.getElementsByTagName('cp:coreProperties')[0]
+                  for (const elm of Array.from(coreProps.children)) {
+                    meta[elm.localName] = elm.textContent ?? ''
+                  }
 
                   zip.readEntry()
                 })

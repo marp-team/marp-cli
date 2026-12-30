@@ -95,11 +95,11 @@
     "babel-jest": "^30.5.2",
     "bespoke": "bespokejs/bespoke#5dd91d76ba088119836f60f514dc0a0b8b30e78d",
     "chalk": "^5.6.2",
-    "cheerio": "^1.2.0",
     "chrome-launcher": "^1.2.3",
     "css.escape": "^1.5.1",
     "cssnano": "^7.1.9",
     "debug": "^4.4.3",
+    "domino": "^2.1.9",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
@@ -115,6 +115,7 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-junit": "^17.0.0",
+    "jiti": "^2.7.0",
     "markdown-it": "^15.3.0",
     "nanoid": "^5.1.16",
     "npm-check-updates": "^23.1.1",
@@ -160,13 +161,28 @@
     "ws": "^8.23.4"
   },
   "overrides": {
+    "glob@^10 || ^13": "14.0.6",
+    "parse5@^7": "8.1.1",
     "pptxgenjs@4.0.1": {
       "image-size": "npm:dry-uninstall@0.3.0"
     },
     "puppeteer-core": {
       "@puppeteer/browsers@2.13.2": {
         "extract-zip": "npm:dry-uninstall@0.3.0"
+      },
+      "chromium-bidi@14.0.0": {
+        "zod": "npm:dry-uninstall@0.3.0"
       }
+    },
+    "rollup-plugin-postcss": {
+      "cssnano": "$cssnano"
+    },
+    "svgo@4.1.0": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    },
+    "test-exclude@7.0.2": {
+      "minimatch": "11.0.31"
     }
   },
   "publishConfig": {

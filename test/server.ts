@@ -1,7 +1,7 @@
 import { once } from 'node:events'
 import path from 'node:path'
 import { Marp } from '@marp-team/marp-core'
-import { load } from 'cheerio'
+import { createDocument } from 'domino'
 import express, { application } from 'express'
 import type { Express } from 'express'
 import request from 'supertest'
@@ -234,16 +234,18 @@ describe('Server', () => {
         const response = await request(server.server).get('/')
         expect(response.status).toBe(200)
 
-        const $ = load(response.text)
-        expect($('h1').text()).toBe('/')
-        expect($('ul#index li')).toHaveLength(9) // Actual file count
-        expect($('ul#index li.directory')).toHaveLength(5) // Directories
-        expect($('ul#index li.directory.node-modules')).toHaveLength(1)
-        expect($('ul#index li.convertible')).toHaveLength(3) // Markdown files
+        const doc = createDocument(response.text)
+        expect(doc.querySelector('h1')?.textContent).toBe('/')
+        expect(doc.querySelectorAll('ul#index li')).toHaveLength(9) // Actual file count
+        expect(doc.querySelectorAll('ul#index li.directory')).toHaveLength(5) // Directories
+        expect(
+          doc.querySelectorAll('ul#index li.directory.node-modules')
+        ).toHaveLength(1)
+        expect(doc.querySelectorAll('ul#index li.convertible')).toHaveLength(3) // Markdown files
 
         // Link to query parameters
-        expect($('li a[href*="?pdf"]')).toHaveLength(3)
-        expect($('li a[href*="?pptx"]')).toHaveLength(3)
+        expect(doc.querySelectorAll('li a[href*="?pdf"]')).toHaveLength(3)
+        expect(doc.querySelectorAll('li a[href*="?pptx"]')).toHaveLength(3)
       })
 
       describe('with specified directoryIndex constructor option', () => {
@@ -253,8 +255,8 @@ describe('Server', () => {
 
           expect(response.status).toBe(200)
 
-          const $ = load(response.text)
-          expect($('h1').text()).toBe('one')
+          const doc = createDocument(response.text)
+          expect(doc.querySelector('h1')?.textContent).toBe('one')
         })
       })
     })

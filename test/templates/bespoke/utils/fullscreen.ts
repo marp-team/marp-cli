@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+/** @jest-environment ./test/_jsdom.js */
 import * as fullscreen from '../../../../src/templates/bespoke/utils/fullscreen'
 
 afterEach(() => jest.restoreAllMocks())
