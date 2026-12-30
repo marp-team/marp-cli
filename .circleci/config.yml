@@ -153,7 +153,6 @@ jobs:
     steps:
       - prepare:
           browser: true
-      - lint
       - test:
           junit: false
           runInBand: true
@@ -166,7 +165,6 @@ jobs:
     steps:
       - prepare:
           browser: true
-      - lint
       - test:
           runInBand: true
 

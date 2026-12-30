@@ -121,9 +121,7 @@ input.toggle[type='checkbox'] {
 
   &::before {
     border-radius: 20px;
-    border-width: 1px;
-    border-style: solid;
-    border-color: transparent;
+    border: 1px solid transparent;
     inset: -2px;
     box-sizing: border-box;
     content: '';

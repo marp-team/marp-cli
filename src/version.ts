@@ -8,7 +8,7 @@ const isMarpCore = async (engine: ResolvedEngine): Promise<boolean> =>
   engine === (await ResolvedEngine.resolveDefaultEngine())
 
 export default async function outputVersion(config: MarpCLIConfig): Promise<0> {
-  let engineVer = ''
+  let engineVer: string
 
   const { engine } = config
   const enginePackage = await engine.getPackage()

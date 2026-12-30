@@ -356,7 +356,7 @@ $progress-height: 5px;
           overflow: auto;
           padding-right: 3px;
           white-space: pre-wrap;
-          word-wrap: break-word;
+          overflow-wrap: break-word;
 
           // Scrollbar (Firefox)
           scrollbar-width: thin;

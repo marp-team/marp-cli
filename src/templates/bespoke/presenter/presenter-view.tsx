@@ -3,7 +3,9 @@
 import h from 'vhtml'
 import { classPrefix } from '../utils'
 
-const Fragment: any = ({ children }) => h(null, null, ...children)
+function Fragment({ children = [] }: { children?: string[] }) {
+  return h(null, null, ...children)
+}
 
 export const presenterPrefix = `${classPrefix}presenter-` as const
 export const classes = {

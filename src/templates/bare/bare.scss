@@ -8,6 +8,7 @@ body {
 
   /* older spec */
   scroll-snap-type: mandatory;
+  /* stylelint-disable-next-line property-no-deprecated */
   scroll-snap-points-y: repeat(100%);
 }
 
