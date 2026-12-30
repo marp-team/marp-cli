@@ -1,4 +1,4 @@
-import { ClientRequest } from 'node:http'
+import { once } from 'node:events'
 import path from 'node:path'
 import { Marp } from '@marp-team/marp-core'
 import { load } from 'cheerio'
@@ -178,7 +178,7 @@ describe('Server', () => {
 
             // PPTX document is downloaded with a proper filename because it cannot show in browser window.
             expect(pptxRes.header['content-disposition']).toBe(
-              'attachment; filename="1.pptx"'
+              'attachment; filename=1.pptx'
             )
 
             const pngRes = await request(server.server).get('/1.md?png')
@@ -345,7 +345,7 @@ describe('Server', () => {
         expect(ws.readyState).toBe(WebSocket.OPEN)
       })
 
-      it('does not open WebSocket connection if watch notifier is ready but the identifier is not registered', async () => {
+      it('closes the WebSocket connection if the identifier is not registered', async () => {
         await notifier.start()
         await server.start()
 
@@ -353,28 +353,19 @@ describe('Server', () => {
           `ws://localhost:${server.port}/.__marp-cli-watch-notifier__/${WatchNotifier.sha256('test.md')}`
         )
 
-        expect([WebSocket.CLOSING, WebSocket.CLOSED]).toContain(ws.readyState)
+        if (ws.readyState !== WebSocket.CLOSED) await once(ws, 'close')
+        expect(ws.readyState).toBe(WebSocket.CLOSED)
       })
     })
 
-    describe('when the directory traversal attack is detected', () => {
-      it('returns 404', async () => {
+    it.each(['/../../README.md', '/../../4.txt'])(
+      'rejects directory traversal in %s',
+      async (requestPath) => {
         const server = await setupServer()
-        const response = await request(server.server).get('/../../README.md')
+        const response = await request(server.server).get(requestPath)
 
-        // Current express is recognized directory traversal attack, and normalize request path to `/README.md`.
-        // So prevention logic of Marp CLI (returns 403) is not passed now.
-        // expect(response.status).toBe(403)
-        expect(response.status).toBe(404)
-      })
-
-      it('normalizes the request path that is trying directory traversal attack', async () => {
-        const server = await setupServer()
-        const response = await request(server.server).get('/../../4.txt')
-
-        expect((response.request.req as ClientRequest).path).toBe('/4.txt')
-        expect(response.status).toBe(200)
-      })
-    })
+        expect(response.status).toBe(403)
+      }
+    )
   })
 })

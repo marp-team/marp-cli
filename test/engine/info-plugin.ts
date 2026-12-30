@@ -1,6 +1,6 @@
 import { Marp } from '@marp-team/marp-core'
 import { Marpit } from '@marp-team/marpit'
-import MarkdownIt from 'markdown-it'
+import type { MarkdownIt } from 'markdown-it'
 import infoPlugin, { engineInfo } from '../../src/engine/info-plugin'
 import metaPlugin from '../../src/engine/meta-plugin'
 
