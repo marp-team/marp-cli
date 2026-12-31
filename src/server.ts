@@ -3,8 +3,6 @@ import EventEmitter from 'node:events'
 import fs from 'node:fs'
 import { Server as HttpServer } from 'node:http'
 import path from 'node:path'
-import querystring from 'node:querystring'
-import { URL } from 'node:url'
 import { promisify } from 'node:util'
 import type { Express, Request, Response } from 'express'
 import TypedEmitter from 'typed-emitter'
@@ -20,6 +18,18 @@ import { File, markdownExtensions } from './file'
 import serverIndex from './server/index.pug'
 import style from './server/index.scss'
 import { WatchNotifier, notifier } from './watcher'
+
+const isWithin = (root: string, target: string) => {
+  const relative = path.relative(root, target)
+  return (
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  )
+}
+
+const isMarkdownExt = (filename: string) =>
+  markdownExtensions.includes(path.extname(filename).slice(1))
 
 export class Server extends (EventEmitter as new () => TypedEmitter<Server.Events>) {
   readonly converter: Converter
@@ -98,10 +108,7 @@ export class Server extends (EventEmitter as new () => TypedEmitter<Server.Event
     }
   }
 
-  private async convertMarkdown(
-    filename: string,
-    query: querystring.ParsedUrlQuery = {}
-  ) {
+  private async convertMarkdown(filename: string, query: Request['query']) {
     const type = ((): ConvertType => {
       const queryKeys = Object.keys(query)
 
@@ -140,14 +147,23 @@ export class Server extends (EventEmitter as new () => TypedEmitter<Server.Event
   }
 
   private async preprocess(req: Request, res: Response) {
-    const requestUrl = new URL(req.url, 'http://localhost')
-    const { pathname } = requestUrl
-    if (!pathname) return
+    // Use the same pathname as the static file and directory middleware.
+    let pathname: string
+    try {
+      pathname = decodeURIComponent(req.path)
+    } catch {
+      res.sendStatus(400)
+      return
+    }
 
-    const qs = querystring.parse(requestUrl.search.slice(1))
+    if (pathname.includes('\0')) {
+      res.sendStatus(400)
+      return
+    }
+
     const response = async (fn: string) => {
       try {
-        const { result, type } = await this.convertMarkdown(fn, qs)
+        const { result, type } = await this.convertMarkdown(fn, req.query)
 
         if (!result.newFile)
           throw new Error('Converter must return a converted file to serve.')
@@ -169,23 +185,30 @@ export class Server extends (EventEmitter as new () => TypedEmitter<Server.Event
       }
     }
 
-    const validated = await this.validateMarkdown(pathname)
+    const validated = await this.validatePath(pathname)
+    if (!validated) {
+      res.sendStatus(403)
+      return
+    }
 
-    if (validated.valid) {
-      await response(validated.path)
-    } else {
-      // Find default files from current directory
-      if (validated.stats?.isDirectory()) {
-        for (const dirIdxFn of this.directoryIndex) {
-          const dirIdxValidated = await this.validateMarkdown(
-            path.join(path.relative(this.inputDir, validated.path), dirIdxFn)
-          )
+    if (validated.markdownConvertible) return response(validated.path)
 
-          if (dirIdxValidated.valid) {
-            await response(dirIdxValidated.path)
-            break
-          }
+    if (validated.stats?.isDirectory()) {
+      for (const name of this.directoryIndex) {
+        const index = await this.validatePath(pathname, name)
+        if (!index) {
+          res.sendStatus(403)
+          return
         }
+        if (index.markdownConvertible) return response(index.path)
+      }
+
+      // express.static implicitly serves index.html for directory requests
+      if (
+        pathname.endsWith('/') &&
+        !(await this.validatePath(pathname, 'index.html'))
+      ) {
+        res.sendStatus(403)
       }
     }
   }
@@ -221,8 +244,7 @@ export class Server extends (EventEmitter as new () => TypedEmitter<Server.Event
         const directory = stat?.isDirectory()
         const parent = name === '..' && directory
         const nodeModules = name === 'node_modules' && directory
-        const convertible =
-          !parent && (await this.validateMarkdown(name, stat)).valid
+        const convertible = stat?.isFile() && isMarkdownExt(name)
 
         files.push({ convertible, directory, name, nodeModules, parent, stat })
       }
@@ -234,36 +256,37 @@ export class Server extends (EventEmitter as new () => TypedEmitter<Server.Event
     })()
   }
 
-  private async validateMarkdown(
-    relativePath: string,
-    fetchedStats?: fs.Stats
-  ): Promise<Server.ValidateResult> {
-    // Check extension
-    const extension = path.extname(relativePath).slice(1)
-    let valid = markdownExtensions.includes(extension)
+  // A forbidden path must never fall through to express.static or serve-index
+  private async validatePath(
+    ...segments: string[]
+  ): Promise<Server.ValidateResult | null> {
+    const root = path.resolve(this.inputDir)
+    const target = path.join(root, ...segments)
+    if (!isWithin(root, target)) return null
 
-    // Prevent directory traversal
-    const baseDir = path.resolve(this.inputDir)
-    const targetPath = path.join(baseDir, decodeURIComponent(relativePath))
-
-    // This test is no longer covered by updated express, but still remaining for security
-    if (!targetPath.startsWith(baseDir)) {
-      /* c8 ignore start */
-      // Skip remaining process to prevent check for unexpected file and directory
-      return { valid: false, path: targetPath }
-      /* c8 ignore end */
-    }
-
-    // Check file stat
-    let stats: fs.Stats | undefined
     try {
-      stats = fetchedStats || (await fs.promises.stat(targetPath))
-      valid = valid && !!stats?.isFile()
-    } catch {
-      valid = false
-    }
+      // Resolve the real paths of the root and target to prevent directory traversal attacks
+      const [realRoot, realTarget] = await Promise.all([
+        fs.promises.realpath(root),
+        fs.promises.realpath(target),
+      ])
+      if (!isWithin(realRoot, realTarget)) return null
 
-    return { valid, stats, path: targetPath }
+      const stats = await fs.promises.stat(realTarget)
+      return {
+        markdownConvertible: stats.isFile() && isMarkdownExt(target),
+        path: target,
+        stats,
+      }
+    } catch (error) {
+      if (
+        isError(error) &&
+        (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+      ) {
+        return { markdownConvertible: false, path: target }
+      }
+      return null
+    }
   }
 }
 
@@ -281,6 +304,6 @@ export namespace Server {
   export interface ValidateResult {
     path: string
     stats?: fs.Stats
-    valid: boolean
+    markdownConvertible: boolean
   }
 }

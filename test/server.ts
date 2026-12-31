@@ -1,9 +1,11 @@
 import { once } from 'node:events'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { Marp } from '@marp-team/marp-core'
 import { createDocument } from 'domino'
 import express, { application } from 'express'
-import type { Express } from 'express'
+import type { Express, Request, Response } from 'express'
 import request from 'supertest'
 import { WebSocket } from 'ws'
 import { BrowserManager } from '../src/browser/manager'
@@ -119,9 +121,13 @@ describe('Server', () => {
 
   describe('Routing', () => {
     const setupServer = async (
-      opts: Server.Options = {}
+      opts: Server.Options = {},
+      inputDir?: string
     ): Promise<Server & { server: Express }> => {
-      const server: any = new Server(converter(), opts)
+      const server: any = new Server(
+        converter(inputDir ? { inputDir } : {}),
+        opts
+      )
 
       await server.setup() // Setup server without listening
       return server
@@ -360,14 +366,141 @@ describe('Server', () => {
       })
     })
 
-    it.each(['/../../README.md', '/../../4.txt'])(
-      'rejects directory traversal in %s',
-      async (requestPath) => {
-        const server = await setupServer()
-        const response = await request(server.server).get(requestPath)
+    describe('Input directory boundaries', () => {
+      let root: string
+      let inputDir: string
+      let sibling: string
 
+      beforeEach(async () => {
+        /**
+         * tmp/
+         * ├── README.md ❌
+         * ├── 4.txt ❌
+         * └── test/
+         *     ├── slides/ [✅ inputDir]
+         *     │   └── 4.txt ✅
+         *     └── slides-private/
+         *         ├── index.md ❌
+         *         └── asset.txt ❌
+         */
+        root = await fs.mkdtemp(path.join(os.tmpdir(), 'marp-server-'))
+
+        const parent = path.join(root, 'test')
+        inputDir = path.join(parent, 'slides')
+        sibling = path.join(parent, 'slides-private')
+
+        await fs.mkdir(parent)
+        await fs.mkdir(inputDir)
+        await fs.mkdir(sibling)
+
+        await fs.writeFile(path.join(root, 'README.md'), '# Outside')
+        await fs.writeFile(path.join(root, '4.txt'), 'Outside')
+        await fs.writeFile(path.join(inputDir, '4.txt'), 'Inside')
+        await fs.writeFile(path.join(sibling, 'index.md'), '# Outside')
+        await fs.writeFile(path.join(sibling, 'asset.txt'), 'Outside')
+      })
+
+      afterEach(async () => {
+        await fs.rm(root, { recursive: true, force: true })
+      })
+
+      it.each([
+        '/../../README.md',
+        '/../../4.txt',
+        '/..%2Fslides-private/index.md',
+        '/..%2Fslides-private/',
+      ])('rejects directory traversal in %s before conversion', async (url) => {
+        const server = await setupServer(
+          { directoryIndex: ['index.md'] },
+          inputDir
+        )
+        const convert = jest.spyOn(server.converter, 'convertFile')
+        const response = await request(server.server).get(url)
         expect(response.status).toBe(403)
-      }
-    )
+        expect(convert).not.toHaveBeenCalled()
+      })
+
+      it.each(['/linked/', '/linked/index.md', '/linked/asset.txt'])(
+        'rejects a link outside the root at %s',
+        async (url) => {
+          await fs.symlink(sibling, path.join(inputDir, 'linked'), 'junction')
+          const server = await setupServer({}, inputDir)
+          const response = await request(server.server).get(url)
+          expect(response.status).toBe(403)
+        }
+      )
+
+      it('checks the configured Markdown index before conversion', async () => {
+        await fs.symlink(sibling, path.join(inputDir, 'linked'), 'junction')
+        const server = await setupServer(
+          { directoryIndex: ['linked/index.md'] },
+          inputDir
+        )
+        const response = await request(server.server).get('/')
+        expect(response.status).toBe(403)
+      })
+
+      const itExceptWin = process.platform === 'win32' ? it.skip : it
+      itExceptWin(
+        'checks the implicit static index before serving it',
+        async () => {
+          await fs.symlink(
+            path.join(sibling, 'asset.txt'),
+            path.join(inputDir, 'index.html')
+          )
+          const server = await setupServer({}, inputDir)
+          const response = await request(server.server).get('/')
+          expect(response.status).toBe(403)
+        }
+      )
+
+      it('allows nested files under a symlinked input directory and decodes once', async () => {
+        const link = path.join(root, 'link')
+        await fs.symlink(inputDir, link, 'junction')
+        const dir = path.join(inputDir, '100%')
+        await fs.mkdir(dir)
+        await fs.writeFile(path.join(dir, 'index.md'), '# Inside')
+        const server = await setupServer({ directoryIndex: ['index.md'] }, link)
+        const response = await request(server.server)
+          .get('/100%25/')
+          .expect(200)
+        const doc = createDocument(response.text)
+        expect(doc.querySelector('h1')?.textContent).toBe('Inside')
+      })
+
+      it('forbids access when realpath fails with a permission error', async () => {
+        const server = await setupServer({}, inputDir)
+        const realpath = jest
+          .spyOn(fs, 'realpath')
+          .mockRejectedValueOnce(Object.assign(new Error(), { code: 'EACCES' }))
+
+        try {
+          const response = await request(server.server).get('/4.txt')
+          expect(response.status).toBe(403)
+        } finally {
+          realpath.mockRestore()
+        }
+      })
+
+      it('returns 400 when preprocessing cannot decode the path', async () => {
+        // Express normally rejects malformed escapes before calling preprocess
+        const server = new Server(converter())
+        const sendStatus = jest.fn()
+        await server['preprocess'](
+          { path: '/bad%ZZ.md' } as Request,
+          { sendStatus } as unknown as Response
+        )
+        expect(sendStatus).toHaveBeenCalledWith(400)
+      })
+
+      it.each(['/bad%ZZ.md', '/bad%00.md'])(
+        'rejects an invalid path at %s',
+        async (url) => {
+          const server = await setupServer({}, inputDir)
+          const response = await request(server.server).get(url)
+          expect(response.status).toBe(400)
+        }
+      )
+    })
   })
 })
