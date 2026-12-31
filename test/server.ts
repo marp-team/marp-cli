@@ -464,7 +464,8 @@ describe('Server', () => {
         const response = await request(server.server)
           .get('/100%25/')
           .expect(200)
-        expect(load(response.text)('h1').text()).toBe('Inside')
+        const doc = createDocument(response.text)
+        expect(doc.querySelector('h1')?.textContent).toBe('Inside')
       })
 
       it.each(['/bad%ZZ.md', '/bad%00.md'])(
