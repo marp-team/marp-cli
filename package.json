@@ -151,7 +151,7 @@
     "yauzl": "^3.4.0"
   },
   "dependencies": {
-    "@marp-team/marp-core": "^4.4.1",
+    "@marp-team/marp-core": "^5.0.2",
     "@marp-team/marpit": "^3.2.4",
     "chokidar": "^4.0.3",
     "cosmiconfig": "^9.0.2",
