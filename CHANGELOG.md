@@ -4,7 +4,9 @@
 
 ### Changed
 
-- Upgrade Marpit to [v3.2.3](https://github.com/marp-team/marpit/releases/tag/v3.2.3) ([#740](https://github.com/marp-team/marp-cli/pull/740))
+- Upgrade Marpit to [v3.2.4](https://github.com/marp-team/marpit/releases/tag/v3.2.4) ([#747](https://github.com/marp-team/marp-cli/pull/747))
+- Upgrade Marp Core to [v4.4.1](https://github.com/marp-team/marp-core/releases/tag/v4.4.1) ([#747](https://github.com/marp-team/marp-cli/pull/747))
+- Upgrade Node.js and dependent packages ([#747](https://github.com/marp-team/marp-cli/pull/747))
 
 ## v4.5.1 - 2026-09-06
 
