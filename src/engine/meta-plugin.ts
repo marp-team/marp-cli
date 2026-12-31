@@ -1,10 +1,8 @@
 import { URL } from 'node:url'
 import type { Marpit } from '@marp-team/marpit'
-import type MarkdownIt from 'markdown-it'
+import type { MarkdownIt, Token } from 'markdown-it'
 import { warn } from '../cli'
 import { debug } from '../utils/debug'
-
-type Token = ReturnType<MarkdownIt['parse']>[number]
 
 export const keywordsAsArray = (keywords: unknown): string[] | undefined => {
   let kws: any[] | undefined

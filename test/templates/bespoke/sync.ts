@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+/** @jest-environment ./test/_jsdom.js */
 import { assertBespokeWithSyncKey } from '../../../src/templates/bespoke/sync'
 
 describe('#assertBespokeWithSyncKey', () => {

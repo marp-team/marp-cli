@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @jest-environment ./test/_jsdom.js
  * @jest-environment-options {"customExportConditions": ["node", "node-addons"]}
  */
 import { getPortPromise } from 'portfinder'

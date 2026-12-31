@@ -23,6 +23,12 @@ rules:
 
 overrides:
   - files:
+      - src/engine/transition/keyframes/_utils.scss
+    rules:
+      selector-type-no-unknown:
+        - true
+        - ignoreTypes: [from, to]
+  - files:
       - src/engine/transition/keyframes/**/*.scss
       - src/engine/transition/keyframes/**/*.css
     rules:

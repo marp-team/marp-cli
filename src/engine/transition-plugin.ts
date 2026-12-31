@@ -1,5 +1,5 @@
 import type { Marpit } from '@marp-team/marpit'
-import type MarkdownIt from 'markdown-it'
+import type { MarkdownIt } from 'markdown-it'
 import {
   isTransitionData,
   type MarpTransitionData,
@@ -115,7 +115,10 @@ export default function transitionPlugin(md: MarkdownIt & { marpit: Marpit }) {
       let previousTransitionBack: string | undefined
 
       for (const token of state.tokens) {
-        const { marpitDirectives, marpitStyleScoped } = token.meta || {}
+        const { marpitDirectives, marpitStyleScoped } = (token.meta || {}) as {
+          marpitDirectives?: TransitionMeta
+          marpitStyleScoped?: { key: string; keyframeSet: Set<string> }
+        }
 
         // Apply stored transition for backward direction in the next slide of defined slide
         if (token.type === 'marpit_slide_open' && previousTransitionBack) {

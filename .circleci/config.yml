@@ -2,7 +2,7 @@ version: 2.1
 
 orbs:
   browser-tools: circleci/browser-tools@1.5.1
-  codecov: codecov/codecov@6.0.0
+  codecov: codecov/codecov@6.2.0
 
 executors:
   node:
@@ -12,7 +12,7 @@ executors:
         default: false
       version:
         type: string
-        default: '26.8.1' # Specify the Node.js version for development
+        default: '26.15.1' # Specify the Node.js version for development
     docker:
       - image: cimg/node:<< parameters.version >><<# parameters.browser >>-browsers<</ parameters.browser >>
     working_directory: ~/marp-cli
@@ -153,7 +153,6 @@ jobs:
     steps:
       - prepare:
           browser: true
-      - lint
       - test:
           junit: false
           runInBand: true
@@ -166,7 +165,6 @@ jobs:
     steps:
       - prepare:
           browser: true
-      - lint
       - test:
           runInBand: true
 
@@ -174,7 +172,7 @@ jobs:
     executor:
       name: node
       browser: true
-      version: '22.23'
+      version: '22.24'
     steps:
       - prepare:
           browser: true
@@ -185,7 +183,7 @@ jobs:
     executor:
       name: node
       browser: true
-      version: '24.20'
+      version: '24.24'
     steps:
       - prepare:
           browser: true
@@ -196,7 +194,7 @@ jobs:
     executor:
       name: node
       browser: true
-      version: '26.8.1'
+      version: '26.15.1'
     steps:
       - prepare:
           browser: true

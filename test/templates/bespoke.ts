@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+/** @jest-environment ./test/_jsdom.js */
 import '../_browser/matchMedia'
 import { Marp } from '@marp-team/marp-core'
 import { Element as MarpitElement } from '@marp-team/marpit'

@@ -1,5 +1,5 @@
 import type { Marpit } from '@marp-team/marpit'
-import type MarkdownIt from 'markdown-it'
+import type { MarkdownIt } from 'markdown-it'
 import type { PDFOutline, PDFOutlineItemWithChildren } from '../../utils/pdf'
 
 export interface OutlinePage {
@@ -33,7 +33,7 @@ export function pdfOutlinePlugin(md: MarkdownIt & { marpit: Marpit }) {
     for (const token of state.tokens) {
       if (
         token.type === 'marpit_slide_open' &&
-        token.meta?.marpitSlide != null
+        typeof token.meta?.marpitSlide === 'number'
       ) {
         // Page index and page number may be different when modified by plugins.
         currentPage = token.meta.marpitSlide

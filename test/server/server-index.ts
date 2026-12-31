@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+/** @jest-environment ./test/_jsdom.js */
 import serverIndex, { showAllKey } from '../../src/server/server-index'
 
 afterEach(() => jest.restoreAllMocks())

@@ -10,8 +10,8 @@ import terser from '@rollup/plugin-terser'
 import typescript from '@rollup/plugin-typescript'
 import url from '@rollup/plugin-url'
 import license from 'rollup-plugin-license'
-import postcss from 'rollup-plugin-postcss'
 import { pug } from './scripts/rollup-pug.mjs'
+import { sass } from './scripts/rollup-sass.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
@@ -43,7 +43,7 @@ const plugins = (opts = {}) => [
   }),
   commonjs(),
   typescript({ noEmitOnError: false }),
-  postcss({ inject: false }),
+  sass(),
   pug(),
   url({
     include: '**/mac-dock-*.png',

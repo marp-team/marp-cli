@@ -1,5 +1,5 @@
 import { Marp } from '@marp-team/marp-core'
-import type MarkdownIt from 'markdown-it'
+import type { MarkdownIt } from 'markdown-it'
 import * as cli from '../../src/cli'
 import metaPlugin from '../../src/engine/meta-plugin'
 
@@ -303,7 +303,9 @@ describe('Marp CLI meta plugin', () => {
           const slide = state.tokens.find(
             ({ type }) => type === 'marpit_slide_open'
           )
-          expect(slide?.meta.marpitDirectives.marpCLITitle).toBe('Slide title')
+          expect(slide?.meta?.marpitDirectives).toMatchObject({
+            marpCLITitle: 'Slide title',
+          })
         })
       })
 
