@@ -10,7 +10,7 @@
 
 ### Fixed
 
-- Clean up remaining browser profiles by finished processes ([#678](https://github.com/marp-team/marp-cli/issues/678), [#743](https://github.com/marp-team/marp-cli/pull/743) by [@geeknow112](https://github.com/geeknow112))
+- Clean up remaining browser profiles by finished processes ([#678](https://github.com/marp-team/marp-cli/issues/678), [#743](https://github.com/marp-team/marp-cli/pull/743) by [@geeknow112](https://github.com/geeknow112), [#748](https://github.com/marp-team/marp-cli/pull/748))
 
 ## v4.5.1 - 2026-09-06
 
