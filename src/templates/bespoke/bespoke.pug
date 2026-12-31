@@ -21,7 +21,7 @@ prepend deck
       button(data-bespoke-marp-osc="presenter" tabindex=-1 title="Open presenter view (p)") Open presenter view
 
 append deck
-  if comments && comments.length > 0
+  if bespoke.notes && comments && comments.length > 0
     each notes, index in comments
       if notes && notes.length > 0
         .bespoke-marp-note(data-index=index tabindex="0")
