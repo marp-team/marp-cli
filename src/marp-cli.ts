@@ -297,6 +297,12 @@ export const marpCli = async (
           group: OptionGroup.Template,
           type: 'boolean',
         },
+        'bespoke.notes': {
+          describe: '[Bespoke] Include presenter notes in the HTML output',
+          defaultDescription: 'true',
+          group: OptionGroup.Template,
+          type: 'boolean',
+        },
         browser: {
           describe:
             'The kind of browser to use for PDF, PPTX, and image conversion',
