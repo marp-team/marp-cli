@@ -266,6 +266,17 @@ describe('Browser class', () => {
       await browser.close()
     })
 
+    it('closes the browser even if removing the lock file fails', async () => {
+      const browser = new FirefoxBrowser({ path: '/path/to/firefox' })
+      const dir: string = await (browser as any).puppeteerDataDir()
+      const rm = jest
+        .spyOn(fs.promises, 'rm')
+        .mockRejectedValueOnce(new Error('Failed to remove lock file'))
+
+      await expect(browser.close()).resolves.toBeUndefined()
+      expect(rm).toHaveBeenCalledWith(`${dir}.lock`, { force: true })
+    })
+
     it('releases the lock file when the browser is closed', async () => {
       const browser = new FirefoxBrowser({ path: '/path/to/firefox' })
       const dir: string = await (browser as any).puppeteerDataDir()
