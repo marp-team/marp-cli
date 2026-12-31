@@ -111,7 +111,7 @@ export const which = async (command: string) =>
   (await nodeWhich(command, { nothrow: true })) ?? undefined
 
 // Darwin
-const darwinAppDirectoryMatcher = /.app\/?$/
+const darwinAppDirectoryMatcher = /\.app\/?$/
 
 export const normalizeDarwinAppPath = async (
   executablePath: string
