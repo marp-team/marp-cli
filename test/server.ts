@@ -5,7 +5,7 @@ import path from 'node:path'
 import { Marp } from '@marp-team/marp-core'
 import { createDocument } from 'domino'
 import express, { application } from 'express'
-import type { Express } from 'express'
+import type { Express, Request, Response } from 'express'
 import request from 'supertest'
 import { WebSocket } from 'ws'
 import { BrowserManager } from '../src/browser/manager'
@@ -466,6 +466,31 @@ describe('Server', () => {
           .expect(200)
         const doc = createDocument(response.text)
         expect(doc.querySelector('h1')?.textContent).toBe('Inside')
+      })
+
+      it('forbids access when realpath fails with a permission error', async () => {
+        const server = await setupServer({}, inputDir)
+        const realpath = jest
+          .spyOn(fs, 'realpath')
+          .mockRejectedValueOnce(Object.assign(new Error(), { code: 'EACCES' }))
+
+        try {
+          const response = await request(server.server).get('/4.txt')
+          expect(response.status).toBe(403)
+        } finally {
+          realpath.mockRestore()
+        }
+      })
+
+      it('returns 400 when preprocessing cannot decode the path', async () => {
+        // Express normally rejects malformed escapes before calling preprocess
+        const server = new Server(converter())
+        const sendStatus = jest.fn()
+        await server['preprocess'](
+          { path: '/bad%ZZ.md' } as Request,
+          { sendStatus } as unknown as Response
+        )
+        expect(sendStatus).toHaveBeenCalledWith(400)
       })
 
       it.each(['/bad%ZZ.md', '/bad%00.md'])(
