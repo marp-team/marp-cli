@@ -40,13 +40,14 @@ let wslTmp: string | undefined
 const wslHostMatcher = /^\/mnt\/[a-z]\//
 
 /**
- * Browser profiles are placed under this sub-directory of the temporary
- * directory. Each profile `foo` has a mutex file `foo.lock` while the browser
- * using it is open. Profiles without a mutex were left by closed browsers or
- * finished processes, and the next browser run removes them in background.
- * (https://github.com/marp-team/marp-cli/issues/678)
+ * Keep profiles separate by effective UID on shared POSIX temporary directories.
+ * Each profile `foo` has a mutex file `foo.lock` while the browser using it is
+ * open. Profiles without a mutex were left by closed browsers or finished
+ * processes, and the next browser run removes them in background.
  */
-export const browserDataDirParent = 'marp-cli-browser'
+export const browserDataDirParent = process.geteuid
+  ? `marp-cli-browser-${process.geteuid()}`
+  : 'marp-cli-browser'
 
 interface DataDirLock {
   pid: number
@@ -58,8 +59,8 @@ const lockDataDir = async (dir: string) => {
   const lock: DataDirLock = { pid: process.pid, platform: process.platform }
 
   // Create the mutex before the profile, so that a cleanup in other processes
-  // never removes the profile before locking.
-  await fs.promises.mkdir(path.dirname(dir), { recursive: true })
+  // never removes the profile before locking
+  await fs.promises.mkdir(path.dirname(dir), { recursive: true, mode: 0o700 })
 
   const handle = await fs.promises.open(lockFile, 'wx')
   try {
@@ -98,6 +99,14 @@ const isStaleLock = async (lockFile: string) => {
 
 /** @internal */
 export const cleanUpUnusedDataDirs = async (parent: string, keep: string) => {
+  // Never follow a pre-existing symlink or clean another user's directory
+  const stat = await fs.promises.lstat(parent)
+  if (
+    !stat.isDirectory() ||
+    (process.geteuid && stat.uid !== process.geteuid())
+  )
+    return
+
   const entries = await fs.promises.readdir(parent, { withFileTypes: true })
   const names = new Set(entries.map((entry) => entry.name))
 
@@ -155,7 +164,6 @@ export abstract class Browser
   path: string
   protocolTimeout: number
   timeout: number
-  #dataDirName: string
   #lockFile: string | undefined
 
   private _puppeteerDataDir = createMemoizedPromiseContext<string>()
@@ -164,7 +172,6 @@ export abstract class Browser
   constructor(opts: BrowserOptions) {
     super()
 
-    this.#dataDirName = `marp-cli-${nanoid(10)}`
     this.path = opts.path
     this.timeout = opts.timeout ?? 30000
     this.protocolTimeout =
@@ -183,7 +190,14 @@ export abstract class Browser
     return this._puppeteer.init(async () => {
       debugBrowser('Launching browser via Puppeteer...')
 
-      const puppeteer = await this.launchPuppeteer(opts)
+      const puppeteer = await this.launchPuppeteer(opts).catch(
+        async (e: unknown) => {
+          // A rejected launch would otherwise prevent close() from releasing the lock so we manually release it here
+          this._puppeteer.value = undefined
+          await this.#releaseDataDir()
+          throw e
+        }
+      )
 
       puppeteer.once('disconnected', () => {
         this.emit('disconnect', puppeteer)
@@ -228,15 +242,24 @@ export abstract class Browser
       this._puppeteer.value = undefined
     }
 
-    // Release the mutex, so that the next browser run can remove the profile.
-    // If the process was killed before closing, the mutex becomes stale and is
-    // removed by the PID check instead.
-    if (this.#lockFile) {
-      await fs.promises.rm(this.#lockFile, { force: true })
-      this.#lockFile = undefined
+    await this.#releaseDataDir()
+  }
 
-      // Relaunching after close must lock the profile again
-      this._puppeteerDataDir.value = undefined
+  async #releaseDataDir() {
+    const lockFile = this.#lockFile
+    this.#lockFile = undefined
+    this._puppeteerDataDir.value = undefined
+
+    if (lockFile) {
+      try {
+        await fs.promises.rm(lockFile, { force: true })
+      } catch (e: unknown) {
+        debugBrowser(
+          'Failed to release data directory lock: %s (%o)',
+          lockFile,
+          e
+        )
+      }
     }
   }
 
@@ -293,6 +316,7 @@ export abstract class Browser
   /** @internal */
   protected async puppeteerDataDir() {
     return this._puppeteerDataDir.init(async () => {
+      const dataDirName = `marp-cli-${nanoid(10)}`
       let needToTranslateWindowsPathToWSL = false
 
       const dir = await (async () => {
@@ -302,18 +326,10 @@ export abstract class Browser
           if (wslTmp === undefined) wslTmp = await getWindowsEnv('TMP')
           if (wslTmp !== undefined) {
             needToTranslateWindowsPathToWSL = true
-            return path.win32.resolve(
-              wslTmp,
-              browserDataDirParent,
-              this.#dataDirName
-            )
+            return path.win32.resolve(wslTmp, browserDataDirParent, dataDirName)
           }
         }
-        return path.resolve(
-          os.tmpdir(),
-          browserDataDirParent,
-          this.#dataDirName
-        )
+        return path.resolve(os.tmpdir(), browserDataDirParent, dataDirName)
       })()
 
       // Ensure the data directory is created

@@ -13,6 +13,8 @@ import * as wsl from '../../src/utils/wsl'
 
 jest.mock('puppeteer-core')
 
+const itExceptWin = process.platform === 'win32' ? it.skip : it
+
 afterEach(() => {
   jest.resetAllMocks()
   jest.restoreAllMocks()
@@ -198,6 +200,28 @@ describe('Browser class', () => {
       expect(fs.existsSync(path.join(parent, 'creating.lock'))).toBe(true)
     })
 
+    itExceptWin('isolates browser profiles by effective user ID', async () => {
+      await using browser = new FirefoxBrowser({ path: '/path/to/firefox' })
+      const dir: string = await (browser as any).puppeteerDataDir()
+      const parent = path.dirname(dir)
+
+      expect(parent).toBe(
+        path.join(tmp, `marp-cli-browser-${process.geteuid?.()}`)
+      )
+      expect((await fs.promises.stat(parent)).mode & 0o077).toBe(0)
+    })
+
+    it('skips cleanup if the parent is a symlink', async () => {
+      const parent = path.join(tmp, browserDataDirParent)
+      const target = path.join(tmp, 'target')
+      const unrelated = path.join(target, 'unrelated')
+      await fs.promises.mkdir(unrelated, { recursive: true })
+      await fs.promises.symlink(target, parent, 'junction')
+
+      await cleanUpUnusedDataDirs(parent, 'current')
+      expect(fs.existsSync(unrelated)).toBe(true)
+    })
+
     it('creates the profile with the lock file under the shared parent directory', async () => {
       jest
         .spyOn(puppeteer as any, 'launch')
@@ -224,6 +248,24 @@ describe('Browser class', () => {
       )
     })
 
+    it('releases the lock after a failed launch and allows retrying', async () => {
+      const browser = new FirefoxBrowser({ path: '/path/to/firefox' })
+      const dir: string = await (browser as any).puppeteerDataDir()
+      const error = new Error('Failed to launch')
+      const launched = { once: jest.fn() }
+      jest
+        .spyOn(puppeteer as any, 'launch')
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce(launched)
+
+      await expect(browser.launch()).rejects.toBe(error)
+      expect(fs.existsSync(`${dir}.lock`)).toBe(false)
+      await browser.close()
+
+      expect(await browser.launch()).toBe(launched)
+      await browser.close()
+    })
+
     it('releases the lock file when the browser is closed', async () => {
       const browser = new FirefoxBrowser({ path: '/path/to/firefox' })
       const dir: string = await (browser as any).puppeteerDataDir()
@@ -235,8 +277,9 @@ describe('Browser class', () => {
       expect(fs.existsSync(`${dir}.lock`)).toBe(false)
       expect(fs.existsSync(dir)).toBe(true)
 
-      // A relaunch after closing locks a profile again
+      // Another process may already be removing the previous profile
       const relaunchedDir: string = await (browser as any).puppeteerDataDir()
+      expect(relaunchedDir).not.toBe(dir)
       expect(fs.existsSync(`${relaunchedDir}.lock`)).toBe(true)
 
       await browser.close()
