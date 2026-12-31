@@ -8,6 +8,10 @@
 - Upgrade Marp Core to [v4.4.1](https://github.com/marp-team/marp-core/releases/tag/v4.4.1) ([#747](https://github.com/marp-team/marp-cli/pull/747))
 - Upgrade Node.js and dependent packages ([#747](https://github.com/marp-team/marp-cli/pull/747))
 
+### Fixed
+
+- Clean up remaining browser profiles by finished processes ([#678](https://github.com/marp-team/marp-cli/issues/678), [#743](https://github.com/marp-team/marp-cli/pull/743) by [@geeknow112](https://github.com/geeknow112))
+
 ## v4.5.1 - 2026-09-06
 
 ### Changed
