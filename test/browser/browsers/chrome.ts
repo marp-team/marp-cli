@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as puppeteer from 'puppeteer-core'
+import { browserDataDirParent } from '../../../src/browser/browser'
 import { ChromeBrowser } from '../../../src/browser/browsers/chrome'
 import * as container from '../../../src/utils/container'
 import * as wsl from '../../../src/utils/wsl'
@@ -377,7 +378,7 @@ describe('ChromeBrowser', () => {
 
         const dataDirPrefix = path.join(
           os.tmpdir(),
-          'marp-cli-browser',
+          browserDataDirParent,
           'marp-cli-'
         )
         const findDataDir = () =>
