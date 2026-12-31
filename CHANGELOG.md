@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## v4.5.2 - 2026-12-31
+
 ### Changed
 
 - Upgrade Marpit to [v3.2.4](https://github.com/marp-team/marpit/releases/tag/v3.2.4) ([#747](https://github.com/marp-team/marp-cli/pull/747))
